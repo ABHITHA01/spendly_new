@@ -7,6 +7,8 @@ const { connectDB } = require('./database');
 const profileRoutes = require('./routes/profile');
 const expenseRoutes = require('./routes/expenses');
 const analyzeRoutes = require('./routes/analyze');
+const authRoutes = require('./routes/auth');
+const { requireAuth } = require('./middleware/auth');
 
 const app = express();
 
@@ -18,9 +20,17 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.use('/api/profile', profileRoutes);
-app.use('/api/expenses', expenseRoutes);
-app.use('/api/analyze-expense', analyzeRoutes);
+app.use('/api/auth', authRoutes);
+
+// Everything below needs a signed-in user; each person only sees their own data.
+app.use('/api/profile', requireAuth, profileRoutes);
+app.use('/api/expenses', requireAuth, expenseRoutes);
+app.use('/api/analyze-expense', requireAuth, analyzeRoutes);
+
+// Unknown API paths get a JSON 404 instead of the React page
+app.use('/api', (req, res) => {
+  res.status(404).json({ detail: 'Not found.' });
+});
 
 // Serve React frontend
 const frontendPath = path.join(__dirname, '..', 'frontend', 'build');
@@ -43,6 +53,9 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
+  if (!process.env.JWT_SECRET) {
+    console.warn('JWT_SECRET is not set. Using an insecure development secret; set it in backend/.env before deploying.');
+  }
   connectDB()
     .then(() => {
       app.listen(PORT, '0.0.0.0', () => {

@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { formatINR } from '../utils/format';
+import { buildInsights } from '../utils/finance';
 
-export default function SmartInsights({ profile, totalsByCategory, totalSpent }) {
+export default function SmartInsights({ profile, baseProfile, entries, totalsByCategory, totalSpent }) {
   const salary = profile?.salary || 0;
   const balance = salary - totalSpent;
 
@@ -38,19 +39,29 @@ export default function SmartInsights({ profile, totalsByCategory, totalSpent })
       });
     }
 
+    // Deeper patterns from your history: pace vs last month, projection, weekends, bills, no-spend days…
+    if (entries) {
+      buildInsights(entries, baseProfile || profile).forEach((ins) => {
+        list.push({ type: ins.tone, title: ins.title, text: ins.body });
+      });
+    }
+
     if (list.length === 0) {
       list.push({ type: 'neutral', text: "You're tracking steadily. Keep logging to see more insights." });
     }
 
     return list;
-  }, [salary, balance, totalsByCategory]);
+  }, [salary, balance, totalsByCategory, entries, baseProfile, profile]);
 
   return (
     <div className="card">
       <p className="section-title">Smart insights</p>
       {insights.map((ins, i) => (
         <div key={i} className={`insight-banner ${ins.type}`}>
-          {ins.text}
+          <span>
+            {ins.title && <strong>{ins.title}. </strong>}
+            {ins.text}
+          </span>
         </div>
       ))}
     </div>

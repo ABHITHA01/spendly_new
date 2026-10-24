@@ -2,8 +2,11 @@ import React from 'react';
 
 const NAV_ITEMS = [
   { key: 'home', label: 'Home', icon: '🏠' },
-  { key: 'insights', label: 'Insights', icon: '📊' },
+  { key: 'charts', label: 'Charts', icon: '📊' },
+  { key: 'insights', label: 'Insights', icon: '💡' },
+  { key: 'plan', label: 'Plan & Invest', icon: '🎯' },
   { key: 'overview', label: 'Overall View', icon: '🗂️' },
+  { key: 'categories', label: 'Categories', icon: '🏷️' },
   { key: 'settings', label: 'Settings', icon: '⚙️' }
 ];
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatINR, categoryEmoji } from '../utils/format';
 
-export default function RecentActivity({ expenses, onDelete }) {
+export default function RecentActivity({ expenses, onDelete, onEdit }) {
   const recent = expenses.slice(0, 5);
 
   return (
@@ -18,6 +18,11 @@ export default function RecentActivity({ expenses, onDelete }) {
             <span className="activity-cat">{e.category}</span>
             <span className="activity-note">{e.note || '—'}</span>
             <span className="activity-amount">{formatINR(e.amount)}</span>
+            {onEdit && (
+              <button className="btn-danger sp-edit-btn" onClick={() => onEdit(e)} aria-label={`Edit ${e.category} entry`}>
+                ✎
+              </button>
+            )}
             <button className="btn-danger" onClick={() => onDelete(e._id)} aria-label={`Delete ${e.category} entry`}>
               ✕
             </button>

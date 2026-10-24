@@ -722,19 +722,14 @@ button, input, select { font-family: var(--font-body); font-size: 11px; font-wei
   font-size: 8px;
   font-weight: 400;
   font-family: inherit;
-  color: #fff;
-  border: none;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
   padding: 0;
   margin: 0;
   cursor: pointer;
   transition: box-shadow 0.2s ease, transform 0.15s ease;
-  background: linear-gradient(
-    135deg,
-    #9DD7FF 0%,
-    #B8A7F5 35%,
-    #E5A6D8 65%,
-    #FFC39D 100%
-  );
+  /* Days with nothing logged stay plain; only entry days get the gradient glow */
+  background: var(--bg-alt);
 }
 
 .heatmap-day:disabled {
@@ -746,11 +741,21 @@ button, input, select { font-family: var(--font-body); font-size: 11px; font-wei
 }
 
 .heatmap-day.has-entry {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(
+    135deg,
+    #9DD7FF 0%,
+    #B8A7F5 35%,
+    #E5A6D8 65%,
+    #FFC39D 100%
+  );
   box-shadow: 0 0 0 1.5px var(--warm-glow), 0 0 8px var(--warm-glow-soft);
 }
 
 .heatmap-day.is-today {
-  box-shadow: 0 0 0 1.5px #fff, 0 0 8px var(--warm-glow);
+  border-color: var(--accent-1);
+  color: var(--text);
 }
 
 .heatmap-day.has-entry.is-today {
@@ -2254,4 +2259,107 @@ button, input, select { font-family: var(--font-body); font-size: 11px; font-wei
   font-size: 9px;
   font-weight: 500;
   color: var(--text);
+}
+/* =====================================================================
+   ADDED FEATURES (quick entry, tiles, filters, plan, edit popup)
+   Uses the existing colours, cards and button styles — nothing above was changed.
+   ===================================================================== */
+
+.sp-muted { font-size: 9.5px; color: var(--text-muted); }
+.sp-chip-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.sp-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border); background: var(--card);
+  border-radius: 999px; padding: 3px 9px; font-size: 9px; white-space: nowrap;
+}
+.quick-log-btn.sp-active {
+  background: linear-gradient(120deg, var(--accent-1), var(--accent-2));
+  color: #fff; border-color: transparent;
+}
+
+/* Quick entry box ("450 swiggy dinner") */
+.sp-quick { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.sp-quick-row { display: flex; gap: 4px; align-items: center; }
+.sp-quick-input {
+  flex: 1; min-width: 0;
+  padding: 8px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  font-size: 10px; outline: none;
+}
+.sp-quick-input:focus { border-color: var(--accent-1); }
+.sp-preview { min-height: 18px; }
+
+/* Edit (pencil) button next to the delete cross */
+.sp-edit-btn { color: var(--text-muted); }
+.sp-edit-btn:hover { color: var(--accent-1); }
+
+/* Popup extras */
+.modal-card .sp-date-input { width: auto; height: 28px; flex: 1; min-width: 110px; margin: 0; }
+.modal-card .sp-chip-row .quick-log-btn { height: auto; padding: 6px 10px; font-size: 9px; font-weight: 400; }
+.modal-card .field input[type="number"] { margin-bottom: 8px; }
+.sp-check { display: flex !important; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: 9.5px; cursor: pointer; }
+.modal-card .sp-check input { width: auto; height: auto; margin: 0; }
+.sp-confirm { width: 100%; align-items: center; gap: 6px; margin-top: 8px; }
+.sp-confirm .btn { height: 26px; padding: 4px 10px; }
+
+/* Stat tiles (Overview) */
+.sp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sp-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; }
+.sp-tile .card-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-tile-sub { font-size: 8.5px; color: var(--text-muted); }
+@media (max-width: 760px) { .sp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Tier split bar */
+.sp-tierbar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: var(--bg-alt); }
+.sp-tierbar span { display: block; height: 100%; }
+.sp-tierlegend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.sp-tierlegend div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+
+/* Top categories list */
+.sp-catbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; font-size: 10px; margin-bottom: 8px; }
+.sp-catbar .mini-bar { grid-column: 1 / -1; }
+
+/* Chart legend */
+.sp-legend { display: flex; gap: 10px; font-size: 9px; color: var(--text-muted); }
+.sp-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.sp-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+/* Search & filters (Overview) */
+.sp-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 14px; }
+.sp-filters input, .sp-filters select, .sp-select {
+  padding: 6px 10px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text); font-size: 10px;
+}
+.sp-filters input { flex: 1; min-width: 160px; }
+
+/* Budgets & plan (Insights) */
+.sp-budget { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.sp-budget-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 10px; margin-bottom: 4px; }
+.sp-budget b, .card b { font-weight: 500; }
+.sp-num-input {
+  width: 4.4em; padding: 2px 5px; border-radius: 6px; text-align: right; -moz-appearance: textfield;
+  border: 1px solid var(--border); background: var(--bg-alt); color: var(--text); font-size: 10px;
+}
+.sp-recs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sp-rec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+@media (max-width: 860px) { .sp-recs { grid-template-columns: 1fr; } }
+.sp-num-input::-webkit-outer-spin-button, .sp-num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Login page */
+.sp-auth { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); }
+.sp-auth-brand {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  padding: 48px 12%; background: var(--bg-alt); border-right: 1px solid var(--border);
+}
+.sp-auth-brand .splash-title { font-size: 28px; }
+.sp-auth-brand .splash-tagline { font-size: 12px; }
+.sp-auth-features { list-style: none; padding: 0; margin: 28px 0 0; display: flex; flex-direction: column; gap: 14px; }
+.sp-auth-features li { display: flex; gap: 10px; align-items: flex-start; font-size: 10.5px; color: var(--text-muted); }
+.sp-auth-features b { color: var(--text); font-weight: 500; font-size: 11.5px; }
+.sp-auth-form { display: flex; align-items: center; justify-content: center; padding: 24px; }
+@media (max-width: 760px) {
+  .sp-auth { grid-template-columns: 1fr; }
+  .sp-auth-brand { padding: 32px 24px 8px; border-right: none; background: var(--bg); }
+  .sp-auth-features { display: none; }
 }

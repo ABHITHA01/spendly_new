@@ -11,9 +11,29 @@ const upload = multer({
   }
 });
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY
-});
+const DEFAULT_CATEGORIES = [
+  'Food', 'Accommodation', 'Electricity', 'Clothes', 'Grocery',
+  'Transport', 'Health', 'Insurance', 'Heartspent', 'Savings'
+];
+
+let ai = null;
+function getClient() {
+  if (!process.env.GEMINI_API_KEY) return null;
+  if (!ai) ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  return ai;
+}
+
+// The app sends its own category list (defaults + the user's custom ones),
+// so the receipt always lands on a tile that actually exists.
+function readCategories(raw) {
+  try {
+    const list = JSON.parse(raw || '[]');
+    if (Array.isArray(list) && list.length) {
+      return list.map((c) => String(c).trim()).filter(Boolean).slice(0, 40);
+    }
+  } catch (e) {}
+  return DEFAULT_CATEGORIES;
+}
 
 router.post('/', upload.single('image'), async (req, res) => {
   try {
@@ -23,6 +43,14 @@ router.post('/', upload.single('image'), async (req, res) => {
       });
     }
 
+    const client = getClient();
+    if (!client) {
+      return res.status(503).json({
+        detail: 'Receipt scanning is not set up. Add GEMINI_API_KEY to backend/.env.'
+      });
+    }
+
+    const categories = readCategories(req.body.categories);
     const base64Image = req.file.buffer.toString('base64');
 
     const prompt = `
@@ -42,9 +70,8 @@ Rules:
 2. If there is no final total but individual item prices are clearly visible,
    calculate the total from the visible prices.
 3. Identify the most appropriate Spendly category.
-4. Use one of these categories when appropriate:
-   Food, Transport, Shopping, Bills, Entertainment, Health,
-   Education, Savings, Heartspent, Other
+4. The category MUST be exactly one of these (pick the closest):
+   ${categories.join(', ')}
 5. Create a short note describing the purchase.
 6. Do NOT guess information that cannot reasonably be determined.
 7. If the image is too blurry, unreadable, or contains no identifiable
@@ -59,8 +86,8 @@ Return ONLY valid JSON in exactly this format:
 }
 `;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+    const response = await client.models.generateContent({
+      model: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
       contents: [
         {
           role: 'user',
@@ -96,6 +123,10 @@ Return ONLY valid JSON in exactly this format:
         detail: 'Could not clearly read this receipt.'
       });
     }
+
+    // Snap the category onto one of ours (case-insensitive); fall back to the first one.
+    const match = categories.find((c) => c.toLowerCase() === String(result.category).trim().toLowerCase());
+    result.category = match || categories[0];
 
     result.amount = Number(result.amount);
 

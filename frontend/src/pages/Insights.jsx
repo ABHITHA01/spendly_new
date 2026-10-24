@@ -1,55 +1,43 @@
 import React, { useMemo } from 'react';
-import MonthBarChart from '../components/MonthBarChart';
+import SmartInsights from '../components/SmartInsights';
 import MonthComparisonInsights from '../components/MonthComparisonInsights';
+import { withMonthIncome } from '../utils/finance';
 
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
-];
-
-export default function Insights({ expenses }) {
-  const { currentTotals, previousTotals, currentLabel, previousLabel } = useMemo(() => {
+// What your spending is telling you, in words. The charts live on the Charts page.
+export default function Insights({ profile, expenses, entries, summary }) {
+  const { currentTotals, previousTotals } = useMemo(() => {
     const today = new Date();
     const curYear = today.getFullYear();
     const curMonth = today.getMonth();
     const prevDate = new Date(curYear, curMonth - 1, 1);
-    const prevYear = prevDate.getFullYear();
-    const prevMonth = prevDate.getMonth();
-
     const current = {};
     const previous = {};
-
     (expenses || []).forEach((e) => {
       const d = new Date(e.date);
       if (d.getFullYear() === curYear && d.getMonth() === curMonth) {
         current[e.category] = (current[e.category] || 0) + Number(e.amount || 0);
-      } else if (d.getFullYear() === prevYear && d.getMonth() === prevMonth) {
-        previous[e.category] = (previous[e.category] || 0) + e.amount;
+      } else if (d.getFullYear() === prevDate.getFullYear() && d.getMonth() === prevDate.getMonth()) {
+        previous[e.category] = (previous[e.category] || 0) + Number(e.amount || 0);
       }
     });
-
-    return {
-      currentTotals: current,
-      previousTotals: previous,
-      currentLabel: `${MONTH_NAMES[curMonth]} ${curYear}`,
-      previousLabel: `${MONTH_NAMES[prevMonth]} ${prevYear}`
-    };
+    return { currentTotals: current, previousTotals: previous };
   }, [expenses]);
 
   return (
     <div>
       <p className="page-title">Insights</p>
-      <p className="page-subtitle">This month compared to last, category by category.</p>
+      <p className="page-subtitle">Patterns in your spending, and how this month compares to last.</p>
 
       <div className="section-stack">
-        <div className="month-compare-grid">
-          <MonthBarChart label={previousLabel} totalsByCategory={previousTotals} color="#7c88a3" />
-          <MonthBarChart label={currentLabel} totalsByCategory={currentTotals} color="#6366f1" />
-        </div>
-
+        <SmartInsights
+          profile={withMonthIncome(profile, entries)}
+          baseProfile={profile}
+          entries={entries}
+          totalsByCategory={summary.totalsByCategory}
+          totalSpent={summary.totalSpent}
+        />
         <MonthComparisonInsights currentTotals={currentTotals} previousTotals={previousTotals} />
       </div>
     </div>
   );
 }
-

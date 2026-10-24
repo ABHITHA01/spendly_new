@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
+import { categoryEmoji, formatINR } from '../utils/format';
+import { ordinal } from '../utils/finance';
 
-export default function Settings({ profile, saveProfile, theme, onToggleTheme }) {
+export default function Settings({ profile, saveProfile, theme, onToggleTheme, email, onSignOut, removeRecurring }) {
+
   const [name, setName] = useState(profile?.name || '');
   const [salary, setSalary] = useState(profile?.salary || '');
   const [error, setError] = useState('');
@@ -40,7 +43,7 @@ export default function Settings({ profile, saveProfile, theme, onToggleTheme })
             <input id="set-name" type="text" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="set-salary">Monthly salary (₹)</label>
+            <label htmlFor="set-salary">Monthly salary (₹) · a change applies from this month on; earlier months keep their old salary</label>
             <input
               id="set-salary"
               type="number"
@@ -63,6 +66,42 @@ export default function Settings({ profile, saveProfile, theme, onToggleTheme })
           </div>
           <button className="theme-toggle" onClick={onToggleTheme} type="button" aria-label="Toggle dark/light mode">
             <span className="theme-toggle-knob" />
+          </button>
+        </div>
+
+        <div className="card">
+          <p className="section-title">Repeating every month</p>
+          {(profile?.recurring || []).length === 0 ? (
+            <p style={{ fontSize: 10.5, color: 'var(--card-muted)', margin: 0 }}>
+              Nothing yet. Tick "Repeats every month" when adding rent, a SIP, salary or a bill, and it will show up as due on Home each month.
+            </p>
+          ) : (
+            profile.recurring.map((r) => (
+              <div className="activity-row" key={r.id}>
+                <span>{categoryEmoji(r.category)}</span>
+                <span className="activity-cat">{r.category}</span>
+                <span className="activity-note">
+                  {r.note ? `${r.note} · ` : ''}on the {ordinal(r.day)} · {r.mode}
+                </span>
+                <span className="activity-amount" style={{ color: r.type === 'income' ? 'var(--success)' : undefined }}>
+                  {r.type === 'income' ? '+' : ''}
+                  {formatINR(r.amount)}
+                </span>
+                <button type="button" className="btn-danger" onClick={() => removeRecurring(r.id)} aria-label={`Stop repeating ${r.category}`}>
+                  ✕
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <p className="section-title" style={{ marginBottom: 2 }}>Account</p>
+            <p style={{ fontSize: 10.5, color: 'var(--card-muted)' }}>Signed in as {email || '…'}</p>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={onSignOut}>
+            Sign out
           </button>
         </div>
       </div>

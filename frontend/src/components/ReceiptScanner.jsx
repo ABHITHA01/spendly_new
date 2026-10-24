@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { formatINR,categoryEmoji } from '../utils/format';
+import { formatINR, categoryEmoji, allExpenseCategories } from '../utils/format';
+import { api } from '../utils/api';
 
-export default function ReceiptScanner({ onAddExpense }) {
+export default function ReceiptScanner({ onAddExpense, profile }) {
+  const categories = allExpenseCategories(profile);
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -42,17 +44,7 @@ export default function ReceiptScanner({ onAddExpense }) {
     setAnalysis(null);
 
     try {
-      const formData = new FormData();
-      formData.append('image', photo);
-
-      const response = await fetch('http://localhost:5000/api/analyze-expense', {
-        method: 'POST',
-        body: formData
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.detail ||'Analysis failed');
-      }
+      const result = await api.analyzeReceipt(photo, categories);
       setAnalysis(result);
     } catch (err) {
       console.error(err);
@@ -166,10 +158,11 @@ export default function ReceiptScanner({ onAddExpense }) {
           onChange={(e) => setManualCategory(e.target.value)}
         >
           <option value="">Select category</option>
-          <option value="Food">🍔 Food</option>
-          <option value="Transport">🚗 Transport</option>
-          <option value="Health">💊 Health</option>
-          <option value="Savings">💰 Savings</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {categoryEmoji(c)} {c}
+            </option>
+          ))}
         </select>
 
         <input

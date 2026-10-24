@@ -2,11 +2,23 @@ const express = require('express');
 const router = express.Router();
 const Profile = require('../models/Profile');
 
+const TIERS = ['P', 'S', 'T'];
+const MODES = ['UPI', 'Card', 'Cash', 'Net banking'];
+
+const currentMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+async function getOrCreate(userId) {
+  let doc = await Profile.findById(String(userId));
+  if (!doc) doc = await Profile.create({ _id: String(userId) });
+  return doc;
+}
+
 router.get('/', async (req, res, next) => {
   try {
-    let doc = await Profile.findById('singleton');
-    if (!doc) doc = await Profile.create({});
-    res.json(doc);
+    res.json(await getOrCreate(req.userId));
   } catch (err) {
     next(err);
   }
@@ -14,43 +26,95 @@ router.get('/', async (req, res, next) => {
 
 router.put('/', async (req, res, next) => {
   try {
-    const updates = {};
-    const { name, salary, theme, onboarded, savingsTargetPercent } = req.body;
+    const doc = await getOrCreate(req.userId);
+    const { name, salary, theme, onboarded, savingsTargetPercent, tierOverrides, budget, recurring } = req.body;
 
     if (name !== undefined) {
       const trimmed = String(name).trim();
       if (trimmed.length < 1 || trimmed.length > 60) {
         return res.status(422).json({ detail: 'Name must be 1-60 characters.' });
       }
-      updates.name = trimmed;
+      doc.name = trimmed;
     }
+
     if (salary !== undefined) {
       const n = parseFloat(salary);
       if (isNaN(n) || n <= 0) {
         return res.status(422).json({ detail: 'Salary must be a number greater than 0.' });
       }
-      updates.salary = n;
-    }
-    if (theme !== undefined) {
-      if (!['dark', 'light'].includes(theme)) {
-        return res.status(422).json({ detail: 'Invalid theme.' });
+      // Salary changes apply from this month onward; earlier months keep the salary they had.
+      const ym = currentMonth();
+      const history = (doc.salaryHistory || []).filter((h) => h.from !== ym);
+      if (history.length === 0 && doc.salary > 0 && doc.salary !== n) {
+        // Older accounts had no history: remember the previous salary for the months before this one.
+        const created = doc.createdAt ? new Date(doc.createdAt) : new Date();
+        const from = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}`;
+        if (from < ym) history.push({ from, amount: doc.salary });
       }
-      updates.theme = theme;
+      history.push({ from: ym, amount: n });
+      history.sort((a, b) => a.from.localeCompare(b.from));
+      doc.salaryHistory = history;
+      doc.salary = n;
     }
-    if (onboarded !== undefined) updates.onboarded = !!onboarded;
+
+    if (theme !== undefined) {
+      if (!['dark', 'light'].includes(theme)) return res.status(422).json({ detail: 'Invalid theme.' });
+      doc.theme = theme;
+    }
+
+    if (onboarded !== undefined) doc.onboarded = !!onboarded;
+
     if (savingsTargetPercent !== undefined) {
       const n = parseFloat(savingsTargetPercent);
       if (isNaN(n) || n < 5 || n > 50) {
         return res.status(422).json({ detail: 'Savings target must be between 5 and 50.' });
       }
-      updates.savingsTargetPercent = n;
+      doc.savingsTargetPercent = n;
     }
 
-    const doc = await Profile.findByIdAndUpdate('singleton', updates, {
-      upsert: true,
-      new: true,
-      setDefaultsOnInsert: true
-    });
+    if (tierOverrides !== undefined) {
+      const clean = {};
+      Object.entries(tierOverrides || {}).forEach(([k, v]) => {
+        if (TIERS.includes(v) && String(k).length <= 40) clean[k] = v;
+      });
+      doc.tierOverrides = clean;
+      doc.markModified('tierOverrides');
+    }
+
+    if (budget !== undefined) {
+      const b = {};
+      for (const k of ['P', 'S', 'I']) {
+        const n = Number(budget[k]);
+        if (!Number.isFinite(n) || n < 0 || n > 100) {
+          return res.status(422).json({ detail: 'Budget percentages must be between 0 and 100.' });
+        }
+        b[k] = n;
+      }
+      const cap = Number(budget.T);
+      if (!Number.isFinite(cap) || cap < 0) return res.status(422).json({ detail: 'Avoid cap must be 0 or more.' });
+      b.T = cap;
+      doc.budget = b;
+    }
+
+    if (recurring !== undefined) {
+      if (!Array.isArray(recurring) || recurring.length > 100) {
+        return res.status(422).json({ detail: 'Invalid repeating entries.' });
+      }
+      doc.recurring = recurring
+        .filter((r) => r && r.id && r.category && Number(r.amount) > 0)
+        .map((r) => ({
+          id: String(r.id).slice(0, 40),
+          type: r.type === 'income' ? 'income' : 'expense',
+          category: String(r.category).slice(0, 40),
+          amount: Math.round(Number(r.amount) * 100) / 100,
+          note: String(r.note || '').slice(0, 200),
+          mode: MODES.includes(r.mode) ? r.mode : 'UPI',
+          day: Math.min(31, Math.max(1, parseInt(r.day, 10) || 1)),
+          skip: (Array.isArray(r.skip) ? r.skip : []).filter((s) => /^\d{4}-\d{2}$/.test(s)).slice(-24)
+        }));
+    }
+
+    await doc.save();
     res.json(doc);
   } catch (err) {
     next(err);
@@ -63,11 +127,29 @@ router.post('/categories', async (req, res, next) => {
     if (!name || name.length > 30) {
       return res.status(422).json({ detail: 'Category name must be 1-30 characters.' });
     }
+    await getOrCreate(req.userId);
     const doc = await Profile.findByIdAndUpdate(
-      'singleton',
+      String(req.userId),
       { $addToSet: { customCategories: name } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { new: true }
     );
+    res.json(doc);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/categories/:name', async (req, res, next) => {
+  try {
+    const doc = await getOrCreate(req.userId);
+    doc.customCategories = (doc.customCategories || []).filter((c) => c !== req.params.name);
+    if (doc.tierOverrides && doc.tierOverrides[req.params.name]) {
+      const next = { ...doc.tierOverrides };
+      delete next[req.params.name];
+      doc.tierOverrides = next;
+      doc.markModified('tierOverrides');
+    }
+    await doc.save();
     res.json(doc);
   } catch (err) {
     next(err);

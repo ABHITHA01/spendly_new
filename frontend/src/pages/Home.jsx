@@ -1,61 +1,66 @@
-import React, { useState } from 'react';
+import React from 'react';
 import SummaryBanner from '../components/SummaryBanner';
 import BurnRateCard from '../components/BurnRateCard';
 import CategoryGrid from '../components/CategoryGrid';
-import ExpenseModal from '../components/ExpenseModal';
 import QuickLog from '../components/QuickLog';
 import RecentActivity from '../components/RecentActivity';
-import SmartInsights from '../components/SmartInsights';
-import SpendingChart from '../components/SpendingChart';
-import HeatmapCalendar from '../components/HeatmapCalendar';
-import WhatIfSlider from '../components/WhatIfSlider';
-import { daysLeftInMonth } from '../utils/format';
-import SavingsGoal from '../components/SavingsGoal';
 import ReceiptScanner from '../components/ReceiptScanner';
+import QuickEntry from '../components/QuickEntry';
+import DueThisMonth from '../components/DueThisMonth';
+import { withMonthIncome } from '../utils/finance';
+import { formatINR } from '../utils/format';
 
-export default function Home({ profile, expenses, summary, addExpense, deleteExpense, addCategory, deletedExpense, undoDelete }) {
-  const [activeCategory, setActiveCategory] = useState(null);
-
-  const salary = profile?.salary || 0;
-  const balance = salary - summary.totalSpent;
-  const daysLeft = daysLeftInMonth();
-  const safeDaily = daysLeft > 0 ? balance / daysLeft : balance;
+// Home is for the day-to-day: where the month stands and logging new entries.
+// Charts, insights and planning each have their own page in the sidebar.
+export default function Home({
+  profile,
+  entries,
+  expenses,
+  summary,
+  addExpense,
+  deleteExpense,
+  addCategory,
+  deletedExpense,
+  undoDelete,
+  openEntry,
+  lastAdded,
+  undoAdd,
+  skipRecurring
+}) {
+  const monthProfile = withMonthIncome(profile, entries);
 
   return (
     <div>
-      <SummaryBanner profile={profile} totalSpent={summary.totalSpent} />
+      <SummaryBanner profile={monthProfile} totalSpent={summary.totalSpent} />
 
       <div className="section-stack">
         <div className="tight-stack">
-          <BurnRateCard profile={profile} totalSpent={summary.totalSpent} />
-          <SavingsGoal totalSaved={summary.totalsByCategory?.Savings || 0}/>
+          <BurnRateCard profile={monthProfile} totalSpent={summary.totalSpent} />
+          <DueThisMonth profile={profile} entries={entries} onAdd={addExpense} onSkip={skipRecurring} />
 
           <div className="quick-log-header">
   <div>
     <p className="section-title">Quick log</p>
     <QuickLog onLog={addExpense} />
+    <QuickEntry
+      profile={profile}
+      onSave={(data) => addExpense(data, { undoable: true })}
+      onNeedsCategory={(parsed) => openEntry({ initial: parsed })}
+    />
   </div>
 
-  <ReceiptScanner onAddExpense={addExpense} />
+  <ReceiptScanner onAddExpense={addExpense} profile={profile} />
 </div>
 
         <CategoryGrid
           profile={profile}
           totalsByCategory={summary.totalsByCategory}
           totalSpent={summary.totalSpent}
-          onSelectCategory={setActiveCategory}
+          onSelectCategory={(cat) => openEntry({ category: cat })}
           onAddCategory={addCategory}
         />
 
-        <div className="bottom-row">
-          <SpendingChart totalsByCategory={summary.totalsByCategory} />
-          <HeatmapCalendar expenses={expenses} safeDaily={safeDaily} />
-          <WhatIfSlider profile={profile} totalSpent={summary.totalSpent} />
-        </div>
-
-        <SmartInsights profile={profile} totalsByCategory={summary.totalsByCategory} totalSpent={summary.totalSpent} />
-
-        <RecentActivity expenses={expenses} onDelete={deleteExpense} />
+        <RecentActivity expenses={expenses} onDelete={deleteExpense} onEdit={(e) => openEntry({ initial: e })} />
 
 {deletedExpense && (
   <div className="undo-toast">
@@ -66,15 +71,20 @@ export default function Home({ profile, expenses, summary, addExpense, deleteExp
     </button>
   </div>
 )}
+
+{lastAdded && !deletedExpense && (
+  <div className="undo-toast">
+    <span>
+      Saved {formatINR(lastAdded.amount)} · {lastAdded.category}
+    </span>
+
+    <button type="button" onClick={undoAdd}>
+      Undo
+    </button>
+  </div>
+)}
       </div>
       </div>
-      {activeCategory && (
-        <ExpenseModal
-          category={activeCategory}
-          onClose={() => setActiveCategory(null)}
-          onSubmit={addExpense}
-        />
-      )}
     </div>
   );
 }
