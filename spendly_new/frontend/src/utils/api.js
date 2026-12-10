@@ -2,6 +2,10 @@
 // For a separate deployment, set REACT_APP_BACKEND_URL (e.g. https://spendly-api.onrender.com).
 const API_ROOT = (process.env.REACT_APP_BACKEND_URL || '').replace(/\/$/, '');
 const TOKEN_KEY = 'spendly.token';
+// Accounts saved on this device: [{ email, name, switchKey, hasPin }].
+// Only the account in use has a real session token; the others keep a switch key that needs their PIN.
+const ACCOUNTS_KEY = 'spendly.accounts';
+export const MAX_ACCOUNTS = 5;
 
 export const auth = {
   getToken() {
@@ -15,6 +19,22 @@ export const auth = {
     try {
       if (token) localStorage.setItem(TOKEN_KEY, token);
       else localStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  },
+  getAccounts() {
+    try {
+      const list = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]');
+      // (older versions stored full tokens here; those are dropped)
+      return Array.isArray(list)
+        ? list.filter((a) => a && a.email).map(({ email, name, switchKey, hasPin }) => ({ email, name, switchKey, hasPin }))
+        : [];
+    } catch {
+      return [];
+    }
+  },
+  setAccounts(list) {
+    try {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list));
     } catch {}
   }
 };
@@ -46,11 +66,15 @@ async function request(path, options = {}) {
   }
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
+    let body = {};
     try {
-      const body = await res.json();
+      body = await res.json();
       if (body.detail) detail = body.detail;
     } catch {}
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status;
+    error.needsPassword = !!body.needsPassword;
+    throw error;
   }
   return res.json();
 }
@@ -61,7 +85,9 @@ export const api = {
   auth: {
     login: (email, password) => request('/api/auth/login', json('POST', { email, password })),
     register: (email, password) => request('/api/auth/register', json('POST', { email, password })),
-    me: () => request('/api/auth/me')
+    me: () => request('/api/auth/me'),
+    setPin: (pin, password) => request('/api/auth/pin', json('POST', { pin, password })),
+    switchTo: (switchKey, pin) => request('/api/auth/switch', json('POST', { switchKey, pin }))
   },
   profile: {
     get: () => request('/api/profile'),
@@ -77,6 +103,8 @@ export const api = {
     update: (id, data) => request(`/api/expenses/${id}`, json('PUT', data)),
     remove: (id) => request(`/api/expenses/${id}`, { method: 'DELETE' })
   },
+  parseVoice: (text, categories, today) =>
+    request('/api/parse-voice', json('POST', { text, categories, today })),
   analyzeReceipt: (file, categories) => {
     const form = new FormData();
     form.append('image', file);

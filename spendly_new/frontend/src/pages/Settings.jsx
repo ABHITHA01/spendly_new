@@ -1,8 +1,24 @@
 import React, { useState } from 'react';
 import { categoryEmoji, formatINR } from '../utils/format';
 import { ordinal } from '../utils/finance';
+import { MAX_ACCOUNTS } from '../utils/api';
 
-export default function Settings({ profile, saveProfile, theme, onToggleTheme, email, onSignOut, removeRecurring }) {
+export default function Settings({
+  profile,
+  saveProfile,
+  theme,
+  onToggleTheme,
+  email,
+  onSignOut,
+  onSignOutAll,
+  removeRecurring,
+  accounts = [],
+  onSwitchAccount,
+  onAddAccount,
+  onForgetAccount,
+  hasPin,
+  onChangePin
+}) {
 
   const [name, setName] = useState(profile?.name || '');
   const [salary, setSalary] = useState(profile?.salary || '');
@@ -95,14 +111,60 @@ export default function Settings({ profile, saveProfile, theme, onToggleTheme, e
           )}
         </div>
 
-        <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <p className="section-title" style={{ marginBottom: 2 }}>Account</p>
-            <p style={{ fontSize: 10.5, color: 'var(--card-muted)' }}>Signed in as {email || '…'}</p>
+        <div className="card">
+          <p className="section-title" style={{ marginBottom: 2 }}>Accounts on this device</p>
+          <p style={{ fontSize: 10.5, color: 'var(--card-muted)', margin: 0 }}>
+            Signed in as {email || '…'}. Keep up to {MAX_ACCOUNTS} accounts here (yours, family, business). Each has its
+            own password and its own 4-digit PIN, which is asked every time someone switches to it. Data never mixes.
+          </p>
+          <div className="sp-acct-list">
+            {accounts.map((a) => {
+              const current = a.email === email;
+              return (
+                <div className="sp-acct-row" key={a.email}>
+                  <span className="sidebar-avatar">{(a.name || a.email).charAt(0).toUpperCase()}</span>
+                  <span className="sp-acct-text">
+                    <b>{a.name || a.email.split('@')[0]}</b>
+                    <small>{a.email}</small>
+                  </span>
+                  {current ? (
+                    <span className="sp-acct-badge">Using now</span>
+                  ) : (
+                    <>
+                      <button type="button" className="btn btn-secondary" onClick={() => onSwitchAccount(a.email)}>
+                        🔒 Switch
+                      </button>
+                      <button
+                        type="button"
+                        className="sp-acct-remove"
+                        title="Remove from this device"
+                        aria-label={`Remove ${a.email} from this device`}
+                        onClick={() => onForgetAccount(a.email)}
+                      >
+                        ✕
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <button type="button" className="btn btn-secondary" onClick={onSignOut}>
-            Sign out
-          </button>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" onClick={onAddAccount} disabled={accounts.length >= MAX_ACCOUNTS}>
+              + Add another account
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onChangePin}>
+              {hasPin ? 'Change PIN' : 'Set a PIN'}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onSignOut}>
+              Sign out of this account
+            </button>
+            {accounts.length > 1 && (
+              <button type="button" className="btn btn-secondary" onClick={onSignOutAll}>
+                Sign out of all
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

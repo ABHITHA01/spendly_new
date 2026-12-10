@@ -8,6 +8,7 @@ const profileRoutes = require('./routes/profile');
 const expenseRoutes = require('./routes/expenses');
 const analyzeRoutes = require('./routes/analyze');
 const authRoutes = require('./routes/auth');
+const voiceRoutes = require('./routes/voice');
 const { requireAuth } = require('./middleware/auth');
 
 const app = express();
@@ -26,6 +27,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/profile', requireAuth, profileRoutes);
 app.use('/api/expenses', requireAuth, expenseRoutes);
 app.use('/api/analyze-expense', requireAuth, analyzeRoutes);
+app.use('/api/parse-voice', requireAuth, voiceRoutes);
 
 // Unknown API paths get a JSON 404 instead of the React page
 app.use('/api', (req, res) => {

@@ -42,7 +42,9 @@ const ProfileSchema = new mongoose.Schema(
     },
     recurring: { type: [RecurringSchema], default: [] },
     onboarded: { type: Boolean, default: false },
-    savingsTargetPercent: { type: Number, default: 20, min: 5, max: 50 }
+    savingsTargetPercent: { type: Number, default: 20, min: 5, max: 50 },
+    // Savings goal: { amount, deadline: 'YYYY-MM-DD', setOn: 'YYYY-MM-DD' } or null
+    savingsGoal: { type: mongoose.Schema.Types.Mixed, default: null }
   },
   { timestamps: true, _id: false }
 );

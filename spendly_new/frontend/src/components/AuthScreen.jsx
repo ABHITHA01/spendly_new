@@ -7,9 +7,10 @@ const FEATURES = [
 ];
 
 // The login page: Spendly brand on the left, sign in / create account on the right.
-export default function AuthScreen({ onSubmit }) {
+// When adding a second account, onCancel takes you back to the account you were using.
+export default function AuthScreen({ onSubmit, onCancel, initialEmail = '' }) {
   const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -62,8 +63,19 @@ export default function AuthScreen({ onSubmit }) {
 
       <section className="sp-auth-form">
       <form className="onboarding-card" onSubmit={handleSubmit}>
-        <h1>{isNew ? 'Create your Spendly account' : 'Welcome back'}</h1>
-        <p>{isNew ? 'Your expenses stay private to your account.' : 'Sign in to see your spending.'}</p>
+        {onCancel && (
+          <button type="button" className="sp-auth-back" onClick={onCancel}>
+            ← Back
+          </button>
+        )}
+        <h1>{isNew ? 'Create your Spendly account' : onCancel ? 'Add another account' : 'Welcome back'}</h1>
+        <p>
+          {isNew
+            ? 'Your expenses stay private to your account.'
+            : onCancel
+              ? "Sign in to another account. You'll be able to switch between them from the sidebar."
+              : 'Sign in to see your spending.'}
+        </p>
 
         <div className="field">
           <label htmlFor="auth-email">Email</label>

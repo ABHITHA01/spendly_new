@@ -46,6 +46,7 @@ export default function Home({
       profile={profile}
       onSave={(data) => addExpense(data, { undoable: true })}
       onNeedsCategory={(parsed) => openEntry({ initial: parsed })}
+      onAddCategory={addCategory}
     />
   </div>
 

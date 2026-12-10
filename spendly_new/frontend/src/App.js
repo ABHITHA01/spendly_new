@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import Splash from './components/Splash';
 import Onboarding from './components/Onboarding';
 import AuthScreen from './components/AuthScreen';
+import AccountPicker from './components/AccountPicker';
+import PinDialog from './components/PinDialog';
 import Sidebar from './components/Sidebar';
 import CursorGlow from './components/CursorGlow';
 import ExpenseModal from './components/ExpenseModal';
@@ -35,6 +37,20 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  // Login page on top of the app, to add one more account: false or { email? }
+  const [addingAccount, setAddingAccount] = useState(false);
+  // Login page instead of the "Who's using Spendly?" picker: null or { email? }
+  const [authFor, setAuthFor] = useState(null);
+  // Account we're switching to (asks its PIN)
+  const [pinFor, setPinFor] = useState(null);
+  // Setting/changing this account's PIN: null or { change?: true, then?: fn, reason? }
+  const [pinSetup, setPinSetup] = useState(null);
+
+  // Before leaving this account, make sure it has a PIN so you can come back to it
+  const withPin = (action, reason) => {
+    if (hasPin) action();
+    else setPinSetup({ then: action, reason });
+  };
   // The add/edit popup, shared by every page: { category?, initial? }
   const [entryModal, setEntryModal] = useState(null);
   const {
@@ -48,6 +64,13 @@ export default function App() {
     error,
     login,
     signOut,
+    signOutAll,
+    accounts,
+    switchAccount,
+    lockAccount,
+    forgetAccount,
+    hasPin,
+    setPin,
     saveProfile,
     addCategory,
     removeCategory,
@@ -109,7 +132,45 @@ export default function App() {
   }
 
   if (!token) {
-    return <AuthScreen onSubmit={login} />;
+    if (accounts.length && !authFor) {
+      return (
+        <AccountPicker
+          accounts={accounts}
+          onUnlock={switchAccount}
+          onUsePassword={(mail) => setAuthFor({ email: mail })}
+          onAddAccount={() => setAuthFor({})}
+          onForget={forgetAccount}
+        />
+      );
+    }
+    return (
+      <AuthScreen
+        key={authFor?.email || 'new'}
+        initialEmail={authFor?.email}
+        onSubmit={async (mail, password, isNew) => {
+          await login(mail, password, isNew);
+          setAuthFor(null);
+        }}
+        onCancel={accounts.length ? () => setAuthFor(null) : undefined}
+      />
+    );
+  }
+
+  if (addingAccount) {
+    return (
+      <AuthScreen
+        key={addingAccount.email || 'add'}
+        initialEmail={addingAccount.email}
+        onSubmit={async (mail, password, isNew) => {
+          await login(mail, password, isNew);
+          setAddingAccount(false);
+        }}
+        onCancel={() => {
+          setAddingAccount(false);
+          window.history.replaceState(null, '', `#/${view}`);
+        }}
+      />
+    );
   }
 
   if (loading) {
@@ -141,7 +202,18 @@ export default function App() {
   return (
     <div className="app-shell">
       <CursorGlow />
-      <Sidebar view={view} setView={setView} profileName={profile?.name} />
+      <Sidebar
+        view={view}
+        setView={setView}
+        profileName={profile?.name}
+        email={email}
+        accounts={accounts}
+        onSwitchAccount={(mail) =>
+          withPin(() => setPinFor(accounts.find((a) => a.email === mail)), 'so you can switch back to it')
+        }
+        onAddAccount={() => withPin(() => setAddingAccount({}), 'so you can switch back to it')}
+        onLock={() => withPin(() => lockAccount(), 'so you can open it again')}
+      />
       <div className="main-area">
         {view === 'home' && (
           <Home
@@ -193,10 +265,66 @@ export default function App() {
             onToggleTheme={handleToggleTheme}
             email={email}
             onSignOut={signOut}
+            onSignOutAll={signOutAll}
             removeRecurring={removeRecurring}
+            accounts={accounts}
+            onSwitchAccount={(mail) =>
+              withPin(() => setPinFor(accounts.find((a) => a.email === mail)), 'so you can switch back to it')
+            }
+            onAddAccount={() => withPin(() => setAddingAccount({}), 'so you can switch back to it')}
+            onForgetAccount={forgetAccount}
+            hasPin={hasPin}
+            onChangePin={() => setPinSetup(hasPin ? { change: true } : {})}
           />
         )}
       </div>
+
+      {pinFor && (
+        <PinDialog
+          title={`Switch to ${pinFor.name || pinFor.email.split('@')[0]}`}
+          subtitle={`Enter the 4-digit PIN for ${pinFor.email}`}
+          avatar={(pinFor.name || pinFor.email).charAt(0).toUpperCase()}
+          onSubmit={async (pin) => {
+            try {
+              await switchAccount(pinFor.email, pin);
+              setPinFor(null);
+            } catch (err) {
+              if (err.needsPassword) {
+                setPinFor(null);
+                setAddingAccount({ email: pinFor.email });
+              }
+              throw err;
+            }
+          }}
+          onUsePassword={() => {
+            setPinFor(null);
+            setAddingAccount({ email: pinFor.email });
+          }}
+          onCancel={() => setPinFor(null)}
+        />
+      )}
+
+      {(pinSetup || (!hasPin && accounts.length > 1)) && (
+        <PinDialog
+          mode="create"
+          askPassword={!!pinSetup?.change}
+          title={pinSetup?.change ? 'Change your PIN' : 'Set a 4-digit PIN'}
+          subtitle={
+            pinSetup?.change
+              ? 'Enter your account password, then a new PIN.'
+              : `More than one account uses this device. Choose a PIN for ${email}${
+                  pinSetup?.reason ? ', ' + pinSetup.reason : ''
+                }. You'll type it every time you switch to this account.`
+          }
+          onSubmit={async (pin, password) => {
+            await setPin(pin, password);
+            const then = pinSetup?.then;
+            setPinSetup(null);
+            if (then) then();
+          }}
+          onCancel={pinSetup ? () => setPinSetup(null) : undefined}
+        />
+      )}
 
       {entryModal && (
         <ExpenseModal

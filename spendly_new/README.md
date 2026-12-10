@@ -124,3 +124,28 @@ The first account you create takes over everything saved before logins existed (
 ## Deploying
 
 Build the frontend (`cd frontend && npm run build`) and start the backend; `server.js` serves `frontend/build` and the API from one place. If you host the frontend separately, set `REACT_APP_BACKEND_URL` to the backend's URL before building.
+
+## Voice entry 🎤
+Tap the mic next to the quick-entry box and say an entry in English, Tamil or Tanglish:
+"auto ku 50 rupees", "nethu saapadu 200", "நேத்து சாப்பாடு 200", "salary vanthuchu 45000".
+Tap **EN / தமிழ்** to switch the listening language. Simple sentences are understood in the browser;
+harder ones go to Gemini (`POST /api/parse-voice`, uses the same `GEMINI_API_KEY`). You check the chips, then Save.
+Works in Chrome and Edge (desktop and Android) over HTTPS.
+
+**Smart categories:** voice files each entry where it fits by meaning, including your own categories
+("lights 800" → *Christmas Accessories* if you have it). If nothing fits, it suggests a general new
+category ("kolam powder 40" → ✨ *Pooja Items*), shown as a chip and created only when you tap Save.
+
+## Multiple accounts on one device (with a 4-digit PIN)
+Click your name at the bottom of the sidebar → **Add account**. Up to 5 accounts can be saved on one device.
+- Every account has its own email + password (bcrypt-hashed) and its own **4-digit PIN** (also bcrypt-hashed).
+- Switching to an account always asks for its PIN. The PIN is checked by the server (`POST /api/auth/switch`).
+- Accounts you're not using are kept only as a "switch key" that cannot open any data without the PIN.
+- 5 wrong PINs lock switching to that account for 15 minutes; signing in with the password unlocks it.
+- **Lock Spendly** (sidebar menu) shows a "Who's using Spendly?" screen, so you can hand the device to someone else.
+- Forgot the PIN? Use the password. Change the PIN in Settings (needs the password).
+
+## Where data is stored
+Everything lives in MongoDB Atlas: `users` (email, password hash, PIN hash), `expenses` (every expense,
+income and Savings entry, tagged with its owner), `profiles` (salary history, budget, categories,
+repeating entries and the **savings goal**).

@@ -12,7 +12,7 @@ export default function Plan({ profile, entries, summary, saveProfile, openEntry
       <p className="page-subtitle">Your savings goal, budget, tax-saving and safety net, based on what you've logged.</p>
 
       <div className="section-stack">
-        <SavingsGoal totalSaved={summary.totalsByCategory?.Savings || 0} />
+        <SavingsGoal profile={profile} entries={entries} saveProfile={saveProfile} />
         <div className="bottom-row">
           <WhatIfSlider profile={withMonthIncome(profile, entries)} totalSpent={summary.totalSpent} />
         </div>

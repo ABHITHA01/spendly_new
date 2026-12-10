@@ -27,7 +27,7 @@ router.get('/', async (req, res, next) => {
 router.put('/', async (req, res, next) => {
   try {
     const doc = await getOrCreate(req.userId);
-    const { name, salary, theme, onboarded, savingsTargetPercent, tierOverrides, budget, recurring } = req.body;
+    const { name, salary, theme, onboarded, savingsTargetPercent, tierOverrides, budget, recurring, savingsGoal } = req.body;
 
     if (name !== undefined) {
       const trimmed = String(name).trim();
@@ -63,6 +63,24 @@ router.put('/', async (req, res, next) => {
     }
 
     if (onboarded !== undefined) doc.onboarded = !!onboarded;
+
+    if (savingsGoal !== undefined) {
+      if (savingsGoal === null) {
+        doc.savingsGoal = null;
+      } else {
+        const amount = Number(savingsGoal.amount);
+        const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+        if (!(amount > 0) || amount > 1e10 || !isDay(savingsGoal.deadline)) {
+          return res.status(422).json({ detail: 'A goal needs an amount and a deadline.' });
+        }
+        doc.savingsGoal = {
+          amount,
+          deadline: savingsGoal.deadline,
+          setOn: isDay(savingsGoal.setOn) ? savingsGoal.setOn : new Date().toISOString().slice(0, 10)
+        };
+      }
+      doc.markModified('savingsGoal');
+    }
 
     if (savingsTargetPercent !== undefined) {
       const n = parseFloat(savingsTargetPercent);

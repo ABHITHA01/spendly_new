@@ -1,14 +1,33 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { formatINR } from '../utils/format';
+import { entryDay, iso, today } from '../utils/finance';
 
-export default function SavingsGoal({ totalSaved = 0 }) {
-  const [goal, setGoal] = useState(() => {
+const OLD_KEY = 'spendlySavingsGoal';
+
+// The goal is saved in each account's profile (MongoDB), so it follows you to any device
+// and never shows up in someone else's account. Progress = Savings entries logged since the goal was set.
+export default function SavingsGoal({ profile, entries = [], saveProfile }) {
+  const goal = profile?.savingsGoal || null;
+
+  // One-time move: a goal saved in this browser by the older version goes into the account
+  useEffect(() => {
+    if (goal || !saveProfile) return;
     try {
-      return JSON.parse(localStorage.getItem('spendlySavingsGoal')) || null;
-    } catch {
-      return null;
-    }
-  });
+      const old = JSON.parse(localStorage.getItem(OLD_KEY));
+      localStorage.removeItem(OLD_KEY);
+      if (old?.amount && old?.deadline) {
+        const d = today();
+        saveProfile({ savingsGoal: { ...old, setOn: iso(new Date(d.getFullYear(), d.getMonth(), 1)) } });
+      }
+    } catch {}
+  }, [goal, saveProfile]);
+
+  const totalSaved = useMemo(() => {
+    if (!goal) return 0;
+    return entries
+      .filter((e) => e.type !== 'income' && e.category === 'Savings' && entryDay(e) >= (goal.setOn || ''))
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  }, [entries, goal]);
 
   const [amount, setAmount] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -40,12 +59,7 @@ export default function SavingsGoal({ totalSaved = 0 }) {
       deadline
     };
 
-    localStorage.setItem(
-      'spendlySavingsGoal',
-      JSON.stringify(newGoal)
-    );
-
-    setGoal(newGoal);
+    saveProfile({ savingsGoal: { ...newGoal, setOn: iso(today()) } });
     setAmount('');
     setDeadline('');
   };
@@ -150,10 +164,7 @@ export default function SavingsGoal({ totalSaved = 0 }) {
         <button
           className="goal-reset-btn"
           type="button"
-          onClick={() => {
-            localStorage.removeItem('spendlySavingsGoal');
-            setGoal(null);
-          }}
+          onClick={() => saveProfile({ savingsGoal: null })}
         >
           Reset
         </button>

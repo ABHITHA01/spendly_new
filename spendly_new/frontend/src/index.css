@@ -2363,3 +2363,148 @@ button, input, select { font-family: var(--font-body); font-size: 11px; font-wei
   .sp-auth-brand { padding: 32px 24px 8px; border-right: none; background: var(--bg); }
   .sp-auth-features { display: none; }
 }
+
+/* =========================
+   VOICE ENTRY (mic + language)
+   ========================= */
+.sp-mic-btn {
+  width: 30px; height: 30px; flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 13px; line-height: 1;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.sp-mic-btn:hover { border-color: var(--accent-1); transform: translateY(-1px); }
+.sp-mic-btn.listening {
+  border-color: transparent;
+  background: linear-gradient(120deg, var(--accent-1), var(--accent-3));
+  animation: sp-mic-pulse 1.2s ease-out infinite;
+}
+@keyframes sp-mic-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.55); }
+  70%  { box-shadow: 0 0 0 10px rgba(236, 72, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0); }
+}
+.sp-lang-btn {
+  height: 22px; padding: 0 8px; flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 8.5px;
+  cursor: pointer;
+}
+.sp-lang-btn:hover:not(:disabled) { color: var(--text); border-color: var(--accent-1); }
+.sp-lang-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* =========================
+   ACCOUNT SWITCHER
+   ========================= */
+.sp-acct-wrap { position: relative; }
+.sp-acct-menu {
+  position: absolute;
+  left: 0; bottom: calc(100% + 6px);
+  width: 200px;
+  z-index: 60;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 20px rgba(139, 92, 246, 0.12);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.sp-acct-menu-title { font-size: 8.5px; color: var(--text-muted); padding: 4px 6px 2px; margin: 0; }
+.sidebar .sp-acct-item,
+.sp-acct-item {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%;
+  padding: 6px 7px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 9.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar .sp-acct-item:hover,
+.sp-acct-item:hover { background: var(--border); transform: none; }
+.sp-acct-item.current { background: var(--bg-alt); }
+.sp-acct-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sp-acct-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-acct-text small { font-size: 8px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-acct-tick { color: var(--success); font-size: 10px; }
+.sp-acct-add { color: var(--accent-1); }
+.sp-acct-add .sidebar-avatar { background: transparent; border: 1px dashed var(--accent-1); color: var(--accent-1); }
+.sp-acct-divider { height: 1px; background: var(--border); margin: 3px 2px; }
+
+/* Settings → accounts list */
+.sp-acct-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 10px; }
+.sp-acct-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 10px;
+  background: var(--bg-alt); border: 1px solid var(--border);
+  font-size: 10px;
+}
+.sp-acct-row .btn { padding: 4px 10px; font-size: 9px; }
+.sp-acct-badge {
+  font-size: 8px; padding: 2px 7px; border-radius: 999px;
+  color: var(--success); border: 1px solid var(--success);
+}
+
+/* "Back" link on the login page when adding another account */
+.sp-auth-back {
+  align-self: flex-start;
+  background: none; border: none; padding: 0;
+  color: var(--text-muted); font-size: 10px; cursor: pointer;
+}
+.sp-auth-back:hover { color: var(--text); }
+.sp-acct-item:disabled { opacity: 0.5; cursor: default; }
+
+/* =========================
+   PIN (switching accounts)
+   ========================= */
+.sp-pin-card, .sp-pin-panel {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+}
+.sp-pin-card { width: 280px; }
+.sp-pin-panel { width: 100%; }
+.sp-pin-avatar { width: 40px; height: 40px; font-size: 16px; }
+.sp-pin-title { font-size: 14px; margin: 2px 0 0; color: var(--text); font-weight: 600; }
+.sp-pin-sub { font-size: 10px; color: var(--text-muted); margin: 0; line-height: 1.5; }
+.sp-pin {
+  position: relative;
+  display: flex; gap: 12px; justify-content: center;
+  padding: 12px 0 4px; cursor: text;
+}
+.sp-pin-input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; border: none; font-size: 16px; /* 16px stops phones zooming in */
+}
+.sp-pin-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.sp-pin-dot.next { border-color: var(--accent-1); }
+.sp-pin-dot.filled {
+  border-color: transparent;
+  background: linear-gradient(120deg, var(--accent-1), var(--accent-3));
+  transform: scale(1.08);
+}
+.sp-pin:focus-within .sp-pin-dot.next { box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25); }
+.sp-pin-msg { min-height: 14px; font-size: 9.5px; color: var(--danger); margin: 0; }
+.sp-pin-actions { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.sp-acct-pick { padding: 2px 4px 2px 2px; }
+.sp-acct-pick .sp-acct-item { flex: 1; }
+.sp-acct-remove {
+  background: none; border: none; color: var(--text-muted);
+  font-size: 10px; cursor: pointer; padding: 4px 6px; border-radius: 6px;
+}
+.sp-acct-remove:hover { color: var(--danger); }
+.sp-chip.sp-chip-new { border-color: var(--accent-1); color: var(--accent-1); }

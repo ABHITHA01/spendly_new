@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, auth, setUnauthorizedHandler } from '../utils/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, auth, setUnauthorizedHandler, MAX_ACCOUNTS } from '../utils/api';
 import { currentMonthSummary, ymOf } from './finance';
 
 export function useAppData() {
@@ -14,33 +14,116 @@ export function useAppData() {
   // The last entry added from the quick-entry box, so it can be undone
   const [lastAdded, setLastAdded] = useState(null);
 
-  const signOut = useCallback(() => {
-    auth.setToken(null);
-    setToken(null);
+  // Accounts saved on this device. Only the one in use has a session token; the others need their PIN.
+  const [accounts, setAccountsState] = useState(() => auth.getAccounts());
+  // Does the account in use have a switching PIN yet?
+  const [hasPin, setHasPin] = useState(true);
+  const emailRef = useRef(email);
+  emailRef.current = email;
+
+  const setAccounts = useCallback((updater) => {
+    setAccountsState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      auth.setAccounts(next);
+      return next;
+    });
+  }, []);
+
+  const upsertAccount = useCallback(
+    (acc) =>
+      setAccounts((prev) => {
+        const i = prev.findIndex((a) => a.email === acc.email);
+        if (i === -1) return [...prev, acc];
+        const next = [...prev];
+        next[i] = { ...next[i], ...acc };
+        return next;
+      }),
+    [setAccounts]
+  );
+
+  // Open a session: clear what's on screen first so data never mixes between accounts
+  const openToken = useCallback((next) => {
+    auth.setToken(next);
     setProfile(null);
     setEntries([]);
     setEmail('');
-    setLoading(false);
+    setHasPin(true);
+    setLastAdded(null);
+    setDeletedExpense(null);
+    setError('');
+    setLoading(!!next);
+    setToken(next);
   }, []);
 
+  const startSession = useCallback(
+    (res) => {
+      upsertAccount({ email: res.email, switchKey: res.switchKey, hasPin: !!res.hasPin });
+      openToken(res.token);
+    },
+    [upsertAccount, openToken]
+  );
+
+  // Switch to another saved account with its 4-digit PIN (checked on the server)
+  const switchAccount = useCallback(
+    async (mail, pin) => {
+      const acc = auth.getAccounts().find((a) => a.email === mail);
+      if (!acc?.switchKey) {
+        const err = new Error('This account needs its password again.');
+        err.needsPassword = true;
+        throw err;
+      }
+      const res = await api.auth.switchTo(acc.switchKey, pin);
+      startSession(res);
+    },
+    [startSession]
+  );
+
+  // Close the account in use. It stays saved on this device (PIN to come back) unless `forget` is set.
+  const lockAccount = useCallback(
+    ({ forget = false } = {}) => {
+      const current = emailRef.current;
+      if (forget || !current) setAccounts((prev) => prev.filter((a) => a.email !== current));
+      openToken(null);
+    },
+    [setAccounts, openToken]
+  );
+
+  // Sign out = forget this account on this device
+  const signOut = useCallback(() => lockAccount({ forget: true }), [lockAccount]);
+
+  const signOutAll = useCallback(() => {
+    setAccounts([]);
+    openToken(null);
+  }, [setAccounts, openToken]);
+
+  const forgetAccount = useCallback(
+    (mail) => setAccounts((prev) => prev.filter((a) => a.email !== mail)),
+    [setAccounts]
+  );
+
   useEffect(() => {
-    setUnauthorizedHandler(signOut);
-  }, [signOut]);
+    setUnauthorizedHandler(() => lockAccount());
+  }, [lockAccount]);
 
   const refresh = useCallback(async () => {
-    if (!auth.getToken()) return;
+    const forToken = auth.getToken();
+    if (!forToken) return;
     try {
       const [p, list, me] = await Promise.all([api.profile.get(), api.expenses.list(), api.auth.me()]);
+      if (auth.getToken() !== forToken) return; // switched account while loading
+      upsertAccount({ email: me.email, switchKey: me.switchKey, hasPin: !!me.hasPin, name: p?.name || '' });
+      setHasPin(!!me.hasPin);
       setProfile(p);
       setEntries(list.map((e) => ({ type: 'expense', mode: 'UPI', ...e })));
       setEmail(me.email);
       setError('');
     } catch (err) {
+      if (auth.getToken() !== forToken) return;
       setError(err.message || 'Could not load your data.');
     } finally {
-      setLoading(false);
+      if (auth.getToken() === forToken) setLoading(false);
     }
-  }, []);
+  }, [upsertAccount]);
 
   useEffect(() => {
     if (token) {
@@ -61,18 +144,37 @@ export function useAppData() {
     return () => clearTimeout(timer);
   }, [lastAdded]);
 
-  const login = useCallback(async (mail, password, isNew) => {
-    const res = isNew ? await api.auth.register(mail, password) : await api.auth.login(mail, password);
-    auth.setToken(res.token);
-    setEmail(res.email);
-    setToken(res.token);
-  }, []);
+  const login = useCallback(
+    async (mail, password, isNew) => {
+      const list = auth.getAccounts();
+      const known = list.some((a) => a.email === mail.toLowerCase());
+      if (!known && list.length >= MAX_ACCOUNTS) {
+        throw new Error(`You can keep up to ${MAX_ACCOUNTS} accounts on one device. Remove one first.`);
+      }
+      const res = isNew ? await api.auth.register(mail, password) : await api.auth.login(mail, password);
+      startSession(res);
+    },
+    [startSession]
+  );
+
+  // Set (or, with the password, change) the switching PIN of the account in use
+  const setPin = useCallback(
+    async (pin, password) => {
+      await api.auth.setPin(pin, password);
+      setHasPin(true);
+      setAccounts((prev) => prev.map((a) => (a.email === emailRef.current ? { ...a, hasPin: true } : a)));
+    },
+    [setAccounts]
+  );
 
   const saveProfile = useCallback(async (data) => {
     const updated = await api.profile.update(data);
     setProfile(updated);
+    if (updated?.name) {
+      setAccounts((prev) => prev.map((a) => (a.email === emailRef.current ? { ...a, name: updated.name } : a)));
+    }
     return updated;
-  }, []);
+  }, [setAccounts]);
 
   const addCategory = useCallback(async (name) => {
     const updated = await api.profile.addCategory(name);
@@ -174,6 +276,13 @@ export function useAppData() {
     refresh,
     login,
     signOut,
+    signOutAll,
+    accounts,
+    switchAccount,
+    lockAccount,
+    forgetAccount,
+    hasPin,
+    setPin,
     saveProfile,
     addCategory,
     removeCategory,
